@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32-C3 IoT Dashboard</title>
+
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: #0f172a;
+      color: white;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1000px;
+    }
+
+    .title {
+      text-align: center;
+      margin-bottom: 25px;
+    }
+
+    .title h1 {
+      font-size: 40px;
+      margin-bottom: 10px;
+    }
+
+    .status {
+      text-align: center;
+      margin-bottom: 25px;
+      font-size: 18px;
+      padding: 10px;
+      border-radius: 10px;
+      background: #1e293b;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: #1e293b;
+      border-radius: 20px;
+      padding: 30px;
+      text-align: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      transition: 0.3s;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+    }
+
+    .card h2 {
+      font-size: 24px;
+      margin-bottom: 20px;
+    }
+
+    .value {
+      font-size: 50px;
+      font-weight: bold;
+    }
+
+    .unit {
+      font-size: 24px;
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 25px;
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+
+    <div class="title">
+      <h1>ESP32-C3 IoT Dashboard</h1>
+      <p>DHT11 + BH1750 Monitoring System</p>
+    </div>
+
+    <div class="status" id="status">
+      Connecting to MQTT...
+    </div>
+
+    <div class="grid">
+
+      <div class="card">
+        <h2>Temperature</h2>
+        <div>
+          <span class="value" id="temp">0</span>
+          <span class="unit">°C</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Humidity</h2>
+        <div>
+          <span class="value" id="hum">0</span>
+          <span class="unit">%</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Light</h2>
+        <div>
+          <span class="value" id="light">0</span>
+          <span class="unit"></span>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="footer">
+      Connected using HiveMQ Cloud MQTT
+    </div>
+
+  </div>
+
+  <script>
+
+    // HIVEMQ CLOUD WEBSOCKET
+    const options = {
+      connectTimeout: 4000,
+      clientId: 'web_' + Math.random().toString(16).substr(2, 8),
+      username: 'gerdd',
+      password: 'GERALDsalazar07',
+      clean: true,
+    };
+
+    // Replace with your HiveMQ websocket URL
+    const client = mqtt.connect(
+      'wss://1fd0a0a8829f48de9cd09299d2eaae06.s1.eu.hivemq.cloud:8884/mqtt',
+      options
+    );
+
+    const statusDiv = document.getElementById('status');
+
+    client.on('connect', () => {
+
+      console.log('Connected to MQTT');
+
+      statusDiv.innerHTML = '✅ MQTT Connected';
+      statusDiv.style.background = '#14532d';
+
+      // Subscribe Topics
+      client.subscribe('esp32c3/temperature');
+      client.subscribe('esp32c3/humidity');
+      client.subscribe('esp32c3/light');
+    });
+
+    client.on('error', (err) => {
+
+      console.log(err);
+
+      statusDiv.innerHTML = '❌ MQTT Connection Failed';
+      statusDiv.style.background = '#7f1d1d';
+    });
+
+    client.on('offline', () => {
+
+      statusDiv.innerHTML = '⚠ MQTT Offline';
+      statusDiv.style.background = '#78350f';
+    });
+
+    client.on('message', (topic, message) => {
+
+      const value = message.toString();
+
+      console.log(topic + ': ' + value);
+
+      if (topic === 'esp32c3/temperature') {
+        document.getElementById('temp').innerHTML = value;
+      }
+
+      if (topic === 'esp32c3/humidity') {
+        document.getElementById('hum').innerHTML = value;
+      }
+
+      if (topic === 'esp32c3/light') {
+
+        let lightStatus = 'Dark';
+
+        const lux = parseFloat(value);
+
+        if (lux < 20) {
+          lightStatus = 'Very Dark';
+        }
+        else if (lux < 100) {
+          lightStatus = 'Dim';
+        }
+        else if (lux < 300) {
+          lightStatus = 'Normal';
+        }
+        else if (lux < 700) {
+          lightStatus = 'Bright';
+        }
+        else {
+          lightStatus = 'Very Bright';
+        }
+
+        document.getElementById('light').innerHTML = lightStatus;
+      }
+    });
+
+  </script>
+
+</body>
+</html>
